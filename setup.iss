@@ -29,7 +29,7 @@
 #else
   #define SizeZip 3000000000 ; The zip provided by the GitHub mirror is larger than the archive.org one
 #endif
-#define SizeExtracted 5337522176
+#define SizeExtracted 5341294592
 #define SizeVanilla 985624576
 #define SizeBuffer 20000000
 #define SizeMsvcRedist 50000000
