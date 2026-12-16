@@ -1415,8 +1415,8 @@ begin
   if SharpeningChecked then
     Techniques := Techniques + 'ContrastAdaptiveSharpen@CAS.fx,';
 
-  // Enable the Deband shader by default because it's crucial for Freelancer
-  Techniques := Techniques + 'Deband@Deband.fx,';
+  // The Deband shader can be enabled to reduce banding in some scenarios, but it does significantly increase CPU usage
+  //Techniques := Techniques + 'Deband@Deband.fx,';
 
   // Removes a trailing comma at the end of the techniques if it's there
   if (LENGTH(Techniques) > 0) and (Techniques[LENGTH(Techniques)] = ',') then
