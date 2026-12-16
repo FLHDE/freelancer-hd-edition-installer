@@ -66,6 +66,11 @@ begin
   end;
 end;
 
+(*
+Source - https://stackoverflow.com/a/32266687
+Posted by Rik, modified by community. See post 'Timeline' for change history
+Retrieved 2026-12-14, License - CC BY-SA 4.0
+*)
 function ShellExecuteAsync(fileName: string; parameters: string): Boolean;
 var
   ExecInfo: TShellExecuteInfo;
@@ -657,6 +662,11 @@ begin
 end;
 
 // Compares two version strings
+(*
+Source - https://stackoverflow.com/a/37826864
+Posted by Martin Prikryl, modified by community. See post 'Timeline' for change history
+Retrieved 2026-12-14, License - CC BY-SA 4.0
+*)
 function CompareVersion(V1, V2: string): Integer;
 var
   P, N1, N2: Integer;
@@ -704,6 +714,11 @@ begin
   end;
 end;
 
+(*
+Source - https://stackoverflow.com/a/51614652
+Posted by MSalters, modified by community. See post 'Timeline' for change history
+Retrieved 2026-12-14, License - CC BY-SA 4.0
+*)
 function VcRedistNeedsInstall: Boolean;
 var
   InstalledVersion: String;
