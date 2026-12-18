@@ -1,6 +1,8 @@
 Thank you for downloading Freelancer: HD Edition! Join our Discord community: https://discord.gg/HkAeTaFVQk.
 
-If you encounter any issues related to this mod during installation or gameplay, please refer to the wiki at https://github.com/FLHDE/freelancer-hd-edition/wiki for potential solutions.
+See what's new in version 0.8: https://github.com/FLHDE/freelancer-hd-edition/releases/tag/0.8.
+
+If you run into any issues during installation or gameplay, please refer to the wiki at https://github.com/FLHDE/freelancer-hd-edition/wiki for potential solutions.
 
 Mod files: https://github.com/FLHDE/freelancer-hd-edition
 Installer source code: https://github.com/FLHDE/freelancer-hd-edition-installer
