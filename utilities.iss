@@ -7,6 +7,119 @@ begin
   Result := GetProcAddress(LibHandle, 'wine_get_version') <> 0;
 end;
 
+// A Proton build's root folder contains its "proton" launch script
+function IsProtonDir(const Dir: String): Boolean;
+begin
+  Result := (Dir <> '') and FileExists(AddBackslash(Dir) + 'proton');
+end;
+
+// Converts a Unix path to a path on Wine's Z: drive
+function UnixToWinePath(const Path: String): String;
+begin
+  Result := Path;
+  StringChangeEx(Result, '/', '\', True);
+  Result := 'Z:' + Result;
+end;
+
+// Walks up from a Wine binary path (e.g. '<proton dir>\files\lib\wine\i386-unix\wine') to the Proton root folder.
+// Returns an empty string if no parent folder is a Proton build.
+function FindProtonDirAbove(Path: String): String;
+var
+  I: Integer;
+begin
+  Result := '';
+  if Copy(Path, 1, 4) = '\??\' then
+    Delete(Path, 1, 4);
+  if Path = '' then
+    Exit;
+
+  for I := 1 to 5 do begin
+    Path := ExtractFileDir(Path);
+    if IsProtonDir(Path) then begin
+      Result := Path;
+      Exit;
+    end;
+  end;
+end;
+
+// Returns the root folder of the Proton build in use, or an empty string if not running under Proton.
+// Must be called after IsWine is set.
+function GetProtonDir(): String;
+var
+  Path: String;
+  ColonPos: Integer;
+begin
+  Result := '';
+  if not IsWine then
+    Exit;
+
+  // Set by Steam and umu-launcher: "<proton dir>:<runtime dir>"
+  Path := GetEnv('STEAM_COMPAT_TOOL_PATHS');
+  ColonPos := Pos(':', Path);
+  if ColonPos > 0 then
+    Path := Copy(Path, 1, ColonPos - 1);
+  if (Path <> '') and IsProtonDir(UnixToWinePath(Path)) then begin
+    Result := UnixToWinePath(Path);
+    Exit;
+  end;
+
+  // Set by umu-launcher (Heroic, Faugus, Lutris with Proton)
+  Path := GetEnv('PROTONPATH');
+  if (Path <> '') and IsProtonDir(UnixToWinePath(Path)) then begin
+    Result := UnixToWinePath(Path);
+    Exit;
+  end;
+
+  // Exported by Wine regardless of launcher, e.g. '\??\Z:\...\<proton dir>\files\lib\wine\i386-unix\wine'
+  Result := FindProtonDirAbove(GetEnv('WINELOADER'));
+end;
+
+// Steam only needs a compatibilitytool.vdf to register third-party builds (GE, CachyOS, etc.).
+// Valve's own builds are installed as Steam apps and don't ship one.
+function IsOfficialProtonDir(const Dir: String): Boolean;
+begin
+  Result := IsProtonDir(Dir) and not FileExists(AddBackslash(Dir) + 'compatibilitytool.vdf');
+end;
+
+// Checks if the prefix's 32-bit d3dcompiler_47.dll is Wine's built-in one, which can't compile ReShade's effects.
+// Wine's built-in DLLs carry the "Wine builtin DLL" marker in their DOS header.
+function HasBuiltinD3DCompiler(): Boolean;
+var
+  Contents: AnsiString;
+begin
+  Result := False;
+  if not IsWine then
+    Exit;
+  if LoadStringFromFile(ExpandConstant('{sys}\d3dcompiler_47.dll'), Contents) then
+    Result := Pos('Wine builtin DLL', Copy(Contents, 1, 128)) > 0;
+end;
+
+// Converts a Windows path on the C: or Z: drive to its Linux path. Returns an empty string if that isn't possible.
+function GetLinuxPath(const WinPath: String): String;
+var
+  Prefix: String;
+begin
+  Result := '';
+  if CompareText(Copy(WinPath, 1, 3), 'Z:\') = 0 then
+    Result := Copy(WinPath, 3, Length(WinPath))
+  else if CompareText(Copy(WinPath, 1, 3), 'C:\') = 0 then
+  begin
+    Prefix := GetEnv('WINEPREFIX');
+    if Prefix = '' then
+      Exit;
+    while (Length(Prefix) > 1) and (Prefix[Length(Prefix)] = '/') do
+      Delete(Prefix, Length(Prefix), 1);
+    Result := Prefix + '/drive_c/' + Copy(WinPath, 4, Length(WinPath));
+  end;
+  StringChangeEx(Result, '\', '/', True);
+end;
+
+// The intro movies don't play on plain Wine, but do on Proton (official builds may need DirectShow installed)
+function CanPlayIntroMovies(): Boolean;
+begin
+  Result := not IsWine or IsProton;
+end;
+
 // Shows a debug message to the screen if debug mode is turned on.
 // This function is basically like a debug assert but instead of stopping the program, it shows a message.
 // This is useful for catching bugs during development.
@@ -504,9 +617,12 @@ var
   deviceString: AnsiString;
 begin
   try
-    // TODO: Consider returning AMD in GetGpuManufacturer if IsWine as the new dgVoodoo version doesn't appear to work on Wine anyway.
+    // The new dgVoodoo version doesn't appear to work on Wine, so always use the old one there without asking the user
     if IsWine then
-      RaiseException('Wine just returns "Wine Adapter", so don''t bother');
+    begin
+      Result := AMDOrOther;
+      exit;
+    end;
 
     // Loop over all display devices in the system
     while true do
@@ -589,11 +705,9 @@ function IsRunningFromVirtualMachine(): Boolean;
 var
   PcModel: String;
 begin
-  // I'm not sure how well ReShade works on Wine and other environments, so to play it safe I'll assume VM if the functions don't succeed.
+  // I'm not sure how well ReShade works in other environments, so to play it safe I'll assume VM if the functions don't succeed.
+  // Wine reports the host's real model name here, so a Linux host that is itself a VM is still detected.
   Result := true;
-
-  if IsWine then
-    exit;
 
   // Gets the computer model name from the registry. This is the same value as (Get-CimInstance win32_computersystem).Model,
   // but reading it directly avoids launching PowerShell, which may trigger antivirus software.

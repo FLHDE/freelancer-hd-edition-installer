@@ -30,10 +30,35 @@ procedure SetDebugOptions();
 begin
   DebugMode := CmdLineParamExists('/DebugMode');
 
-  if CmdLineParamExists('/ForceWineOff') then
+  if CmdLineParamExists('/ForceWineOff') then begin
     IsWine := false;
+    IsProton := false;
+    IsOfficialProton := false;
+    ProtonDir := '';
+  end;
   if CmdLineParamExists('/ForceWineOn') then
     IsWine := true;
+
+  if CmdLineParamExists('/ForceProtonOff') then begin
+    IsProton := false;
+    IsOfficialProton := false;
+    ProtonDir := '';
+  end;
+  if CmdLineParamExists('/ForceProtonOn') then begin
+    IsWine := true;
+    IsProton := true;
+  end;
+
+  if CmdLineParamExists('/ForceUnofficialProton') then begin
+    IsWine := true;
+    IsProton := true;
+    IsOfficialProton := false;
+  end;
+  if CmdLineParamExists('/ForceOfficialProton') then begin
+    IsWine := true;
+    IsProton := true;
+    IsOfficialProton := true;
+  end;
 
   if CmdLineParamExists('/ForceNoLightingBug') then
     HasLightingBug := false;

@@ -11,6 +11,10 @@ var
   DesktopRes: DesktopResolution;
   RefreshRate: Integer;
   IsWine: Boolean;
+  ProtonDir: String; // Root folder of the Proton build in use, empty if not running under Proton
+  IsProton: Boolean;
+  IsOfficialProton: Boolean;
+  DesktopIconDefaultApplied: Boolean;
   HasLightingBug: Boolean;
   DebugMode: Boolean;
   IsVirtualMachine: Boolean;

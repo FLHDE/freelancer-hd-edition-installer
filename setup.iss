@@ -221,12 +221,11 @@ begin
         if FileExists(ExpandConstant('{app}\EXE\fldirectip.hta')) then
           FileReplaceString(ExpandConstant('{app}\EXE\fldirectip.hta'), 'If Err Then', 'If True Then');
 
-        if not IsWine then
-        begin
-          // Delete potential UTF-8 BOM headers in all edited config files. May not work properly on Wine.
-          for i := 0 to EditedConfigFiles.Count - 1 do
-            RemoveUtf8Bom(EditedConfigFiles[i]);
-        end else
+        // Delete potential UTF-8 BOM headers in all edited config files
+        for i := 0 to EditedConfigFiles.Count - 1 do
+          RemoveUtf8Bom(EditedConfigFiles[i]);
+
+        if IsWine then
         begin
           // Prevents the mouse from warping on some Wine setups. See https://gitlab.winehq.org/wine/wine/-/wikis/Useful-Registry-Keys
           RegWriteStringValue(HKEY_CURRENT_USER, 'Software\Wine\AppDefaults\Freelancer.exe\DirectInput', 'MouseWarpOverride', 'disable');
@@ -261,6 +260,44 @@ begin
         // Install Complete!
         UpdateProgress(100);
     end;
+end;
+
+procedure CurPageChanged(CurPageID: Integer);
+var
+  ExePath, LinuxExePath, LinuxInfo, Caption: String;
+  ClickFinishPos: Integer;
+begin
+  // Shortcuts made inside a Wine prefix don't show up on the Linux desktop (Proton) or may use the wrong Wine version.
+  // Untick the desktop shortcut once, so the user's own choice sticks when going back to this page.
+  // Tasks given on the command line take precedence.
+  if (CurPageID = wpSelectTasks) and IsWine and not DesktopIconDefaultApplied
+    and (ExpandConstant('{param:TASKS|}') = '') and (ExpandConstant('{param:MERGETASKS|}') = '') then
+  begin
+    WizardSelectTasks('!desktopicon');
+    DesktopIconDefaultApplied := True;
+  end;
+
+  // Tell the user which file to add to their launcher instead
+  if (CurPageID = wpFinished) and IsWine then
+  begin
+    ExePath := ExpandConstant('{app}\EXE\{#MyAppExeName}');
+    LinuxExePath := GetLinuxPath(ExePath);
+    if LinuxExePath = '' then
+      LinuxExePath := ExePath;
+
+    LinuxInfo := 'To play on Linux, add this file to your launcher (e.g. Steam, Heroic, Lutris, or Bottles) and run it with the same Wine/Proton version and prefix you used for this installer:' + #13#10 + LinuxExePath;
+
+    // Insert the info before "Click Finish to exit Setup."
+    Caption := WizardForm.FinishedLabel.Caption;
+    ClickFinishPos := Pos(SetupMessage(msgClickFinish), Caption);
+    if ClickFinishPos > 0 then
+      Insert(LinuxInfo + #13#10#13#10, Caption, ClickFinishPos)
+    else
+      Caption := Caption + #13#10#13#10 + LinuxInfo;
+
+    WizardForm.FinishedLabel.Caption := Caption;
+    WizardForm.AdjustLabelHeight(WizardForm.FinishedLabel);
+  end;
 end;
 
 function ShouldSkipPage(PageID: Integer): Boolean;
@@ -304,6 +341,20 @@ begin
         end;
     end;
 
+    // Wine's built-in d3dcompiler_47 can't compile ReShade's effects, so tell the user how to install the native one
+    if (((PageId = DxWrapperPage2.ID) and DxWrapperReShade.Checked) or ((PageId = DgVoodooPage2.ID) and DgVoodooReShade.Checked))
+      and HasBuiltinD3DCompiler() and (not WizardSilent) then
+    begin
+      if IsProton then
+        MsgBox(
+          'It seems your Proton prefix uses Wine''s built-in shader compiler, which can''t compile ReShade''s effects. To use ReShade, install d3dcompiler_47 into your Proton prefix with Winetricks or Protontricks (e.g. "protontricks <appid> d3dcompiler_47").',
+          mbInformation, MB_OK)
+      else
+        MsgBox(
+          'It seems your Wine prefix uses Wine''s built-in shader compiler, which can''t compile ReShade''s effects. To use ReShade, install d3dcompiler_47 into your Wine prefix with Winetricks (e.g. "winetricks d3dcompiler_47").',
+          mbInformation, MB_OK);
+    end;
+
     // If the user has selected the "do not pause on Alt-Tab" option, ask them if they want the game audio to continue playing in the background too.
     if (PageId = PageMiscOptions.ID) and (DoNotPauseOnAltTab.Checked) and (not WizardSilent) then
     begin
@@ -312,6 +363,12 @@ begin
         'You may not want this if you''re planning to run multiple instances of Freelancer simultaneously.',
         mbConfirmation, MB_YESNO) = IDYES
     end;
+
+    // Official Proton may lack the DirectShow components needed to play the intro movies
+    if (PageId = PageSkips.ID) and IsOfficialProton and (not SkipIntros.Checked) and (not WizardSilent) then
+      MsgBox(
+        'It seems you''re using an official Proton build. If the startup intro movies don''t show in-game, install DirectShow into your Proton prefix with Winetricks or Protontricks (e.g. "protontricks <appid> quartz").',
+        mbInformation, MB_OK);
 
     // If they specify an offline file in the cmd line. Check if it's valid, if not don't let them continue.
     # if !AllInOneInstall
@@ -428,6 +485,9 @@ begin
     DesktopRes := GetResolution();
     RefreshRate := GetRefreshRate();
     IsWine := GetIsWine();
+    ProtonDir := GetProtonDir();
+    IsProton := ProtonDir <> '';
+    IsOfficialProton := IsOfficialProtonDir(ProtonDir);
     HasLightingBug := GetHasLightingBug();
     GpuManufacturer := GetGpuManufacturer();
     SystemLanguage := GetSystemLanguage();
@@ -439,6 +499,7 @@ begin
     // Initialize UI. This populates all our UI elements with text, size and other properties
     InitializeUi();
     SetDefaultOptions();
+
 
     // If the user wants to do a silent install, parse all selected options from the given command line args
     if WizardSilent then

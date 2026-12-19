@@ -290,8 +290,9 @@ begin
 end;
 
 procedure InitializeUi();
-var 
+var
   dir : string;
+  WineIntro: String;
 
   // Strings that are used more than once
   txtAa: String;
@@ -1346,7 +1347,7 @@ begin
   descSkipIntros.Top := descJumpTunnelDuration.Top + ScaleY(60);
   descSkipIntros.Width := PageSkips.SurfaceWidth;
   descSkipIntros.Caption := 'This option skips the 3 movies that play when the game starts, which include the Microsoft logo, Digital Anvil logo, and Freelancer intro.';
-  if IsWine then
+  if not CanPlayIntroMovies() then
     descSkipIntros.Caption := descSkipIntros.Caption + ' Unfortunately, these movies do not work on Wine.';
   
   SkipIntros := TCheckBox.Create(PageSkips);
@@ -1354,7 +1355,7 @@ begin
   SkipIntros.Top := descJumpTunnelDuration.Top + ScaleY(40);
   SkipIntros.Caption := 'Skip startup intros';
   SkipIntros.Width := PageSkips.SurfaceWidth - ScaleX(8);
-  SkipIntros.Enabled := not IsWine;
+  SkipIntros.Enabled := CanPlayIntroMovies();
 
   descSkippableCutscenes := TNewStaticText.Create(PageSkips);
   descSkippableCutscenes.Parent := PageSkips.Surface;
@@ -1468,10 +1469,17 @@ begin
   if IsWine then
   begin
     // Give Wine users some tips on how to avoid compatibility issues; could be useful.
+    if IsOfficialProton then
+      WineIntro := 'It seems you''re using an official Proton build. It''s possible that {#MyAppName} won''t run out of the box on your setup due to incompatibilities. If you run into issues, try an unofficial Proton build such as Proton-CachyOS or Proton-GE.'
+    else if IsProton then
+      WineIntro := 'It seems you''re using Proton. It''s possible that {#MyAppName} won''t run out of the box on your setup due to incompatibilities.'
+    else
+      WineIntro := 'It seems you''re using Wine. It''s possible that {#MyAppName} won''t run out of the box on your setup due to incompatibilities. We recommend installing and launching {#MyAppName} with a recent Proton build such as Proton-CachyOS or Proton-GE, e.g. through Steam, Heroic, or umu-launcher.';
+
     MsgBox(
-      'It seems you''re using Wine. To avoid any compatibility issues, it is recommended to start {#MyAppName} using a Proton manager like Heroic Games Launcher, Faugus, or Irori.'
-      + #13#10#13#10 + 'This installer will automatically set the "native,builtin" overrides in your environment to ensure the graphics-related DLLs provided by {#MyAppName} are loaded.'
-      , mbError, MB_OK);
+      WineIntro 
+      + #13#10#13#10 + 'This installer will automatically set the "native,builtin" overrides in your environment to ensure the graphics-related DLLs provided by {#MyAppName} are loaded.', 
+      mbInformation, MB_OK);
   end;
 end;
 
